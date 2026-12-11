@@ -18,9 +18,11 @@
 
 package org.wso2.identity.event.http.publisher.util;
 
+import org.apache.commons.logging.Log;
 import org.mockito.MockedStatic;
 import org.testng.Assert;
 import org.testng.annotations.Test;
+import org.wso2.carbon.identity.central.log.mgt.utils.LogConstants;
 import org.wso2.carbon.identity.central.log.mgt.utils.LoggerUtils;
 import org.wso2.carbon.utils.DiagnosticLog;
 import org.wso2.identity.event.http.publisher.api.exception.HTTPAdapterClientException;
@@ -29,7 +31,11 @@ import org.wso2.identity.event.http.publisher.internal.constant.ErrorMessage;
 import org.wso2.identity.event.http.publisher.internal.util.HTTPAdapterUtil;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * Unit tests for HTTPAdapterUtil class.
@@ -73,5 +79,30 @@ public class HTTPAdapterUtilTest {
 
             mockedLoggerUtils.verify(() -> LoggerUtils.triggerDiagnosticLogEvent(any()));
         }
+    }
+
+    @Test
+    public void testLogEndpointFailureAtDebugWhenTenantOwned() {
+
+        Log log = mock(Log.class);
+        when(log.isDebugEnabled()).thenReturn(true);
+        try (MockedStatic<LoggerUtils> mockedLoggerUtils = mockStatic(LoggerUtils.class)) {
+            mockedLoggerUtils.when(() -> LoggerUtils.isTenantOwnedFailure(
+                    LogConstants.TenantOwnedFailure.WEBHOOK_ENDPOINT)).thenReturn(true);
+            HTTPAdapterUtil.logEndpointFailure(log, "Endpoint returned a client error.");
+        }
+        verify(log).debug("Endpoint returned a client error.");
+        verify(log, never()).warn(any());
+    }
+
+    @Test
+    public void testLogEndpointFailureAsWarningWhenNotTenantOwned() {
+
+        Log log = mock(Log.class);
+        try (MockedStatic<LoggerUtils> mockedLoggerUtils = mockStatic(LoggerUtils.class)) {
+            mockedLoggerUtils.when(() -> LoggerUtils.isTenantOwnedFailure(any())).thenReturn(false);
+            HTTPAdapterUtil.logEndpointFailure(log, "Endpoint returned a client error.");
+        }
+        verify(log).warn("Endpoint returned a client error.");
     }
 }

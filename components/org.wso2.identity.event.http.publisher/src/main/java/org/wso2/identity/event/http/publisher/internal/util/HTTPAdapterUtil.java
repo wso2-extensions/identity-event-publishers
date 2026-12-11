@@ -21,6 +21,7 @@ package org.wso2.identity.event.http.publisher.internal.util;
 import org.apache.commons.lang.ArrayUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.wso2.carbon.identity.central.log.mgt.utils.LogConstants;
 import org.wso2.carbon.identity.central.log.mgt.utils.LoggerUtils;
 import org.wso2.carbon.identity.event.publisher.api.model.SecurityEventTokenPayload;
 import org.wso2.carbon.utils.DiagnosticLog;
@@ -113,5 +114,24 @@ public class HTTPAdapterUtil {
                     .logDetailLevel(DiagnosticLog.LogDetailLevel.APPLICATION);
             LoggerUtils.triggerDiagnosticLogEvent(diagnosticLogBuilder);
         }
+    }
+
+    /**
+     * Log a failure of a webhook endpoint configured by the tenant. The failure is reported to the tenant through a
+     * diagnostic log, so when webhook endpoint failures are configured as tenant owned it is logged at debug level
+     * instead of as a server warning.
+     *
+     * @param log     Logger of the caller.
+     * @param message Log message.
+     */
+    public static void logEndpointFailure(Log log, String message) {
+
+        if (LoggerUtils.isTenantOwnedFailure(LogConstants.TenantOwnedFailure.WEBHOOK_ENDPOINT)) {
+            if (log.isDebugEnabled()) {
+                log.debug(message);
+            }
+            return;
+        }
+        log.warn(message);
     }
 }

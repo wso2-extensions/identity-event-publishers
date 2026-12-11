@@ -65,6 +65,7 @@ import static org.wso2.carbon.CarbonConstants.LogEventConstants.TENANT_ID;
 import static org.wso2.carbon.identity.application.authentication.framework.util.FrameworkUtils.CORRELATION_ID_MDC;
 import static org.wso2.carbon.identity.application.authentication.framework.util.FrameworkUtils.TENANT_DOMAIN;
 import static org.wso2.identity.event.http.publisher.internal.constant.ErrorMessage.ERROR_ACTIVE_WEBHOOKS_RETRIEVAL;
+import static org.wso2.identity.event.http.publisher.internal.util.HTTPAdapterUtil.logEndpointFailure;
 import static org.wso2.identity.event.http.publisher.internal.util.HTTPAdapterUtil.printPublisherDiagnosticLog;
 import static org.wso2.identity.event.http.publisher.internal.util.HTTPCorrelationLogUtils.handleResponseCorrelationLog;
 
@@ -240,14 +241,16 @@ public class HTTPEventPublisherImpl implements EventPublisher {
                                 HTTPAdapterConstants.LogConstants.ActionIDs.PUBLISH_EVENT,
                                 DiagnosticLog.ResultStatus.FAILED,
                                 "Endpoint returned a redirection. Status code: " + status);
-                        log.warn("Endpoint returned a redirection. Status code: " + status + ". Url: " + url);
+                        logEndpointFailure(log, "Endpoint returned a redirection. Status code: " + status +
+                                ". Url: " + url);
                         // No retry for redirection
                     } else if (status >= 400 && status < 500) {
                         printPublisherDiagnosticLog(eventProfileName, eventProfileUri, events, url,
                                 HTTPAdapterConstants.LogConstants.ActionIDs.PUBLISH_EVENT,
                                 DiagnosticLog.ResultStatus.FAILED,
                                 "Endpoint returned a client error. Status code: " + status);
-                        log.warn("Endpoint returned a client error. Status code: " + status + ". Url: " + url);
+                        logEndpointFailure(log, "Endpoint returned a client error. Status code: " + status +
+                                ". Url: " + url);
                         // No retry for client error
                     } else {
                         printPublisherDiagnosticLog(eventProfileName, eventProfileUri, events, url,
@@ -255,7 +258,8 @@ public class HTTPEventPublisherImpl implements EventPublisher {
                                 DiagnosticLog.ResultStatus.FAILED,
                                 "Received server error from endpoint. Status code: " + status +
                                         ". Retrying… (" + retriesLeft + " attempts left)");
-                        log.warn("Received server error from endpoint. Status code: " + status + ". Url: " + url);
+                        logEndpointFailure(log, "Received server error from endpoint. Status code: " + status +
+                                ". Url: " + url);
                         if (retriesLeft > 0) {
                             sendWithRetries(eventProfileName, eventProfileUri, events, bodyJson, mdcSnapshot,
                                     correlationId, tenantDomain, tenantId, url, secret, retriesLeft - 1);
@@ -268,12 +272,14 @@ public class HTTPEventPublisherImpl implements EventPublisher {
                                     DiagnosticLog.ResultStatus.FAILED,
                                     "Failed to publish event data to endpoint. Status code: " + status +
                                             ". Maximum retries reached.");
-                            log.warn("Failed to publish event data to endpoint: " + url + ". Maximum retries reached.");
+                            logEndpointFailure(log, "Failed to publish event data to endpoint: " + url +
+                                    ". Maximum retries reached.");
                         }
                     }
                 } else {
                     // Exception handling and retry for timeouts and IO errors
                     boolean shouldRetry = false;
+                    boolean isEndpointFailure = true;
                     String errorMsg = "Failed to publish event data to endpoint. ";
                     if (throwable.getCause() instanceof SocketTimeoutException ||
                             throwable.getCause() instanceof ConnectTimeoutException) {
@@ -286,6 +292,7 @@ public class HTTPEventPublisherImpl implements EventPublisher {
                         errorMsg += "Invalid request.";
                     } else {
                         errorMsg += "Unexpected error: " + throwable.getMessage();
+                        isEndpointFailure = false;
                     }
 
                     if (shouldRetry && retriesLeft > 0) {
@@ -293,7 +300,8 @@ public class HTTPEventPublisherImpl implements EventPublisher {
                                 HTTPAdapterConstants.LogConstants.ActionIDs.PUBLISH_EVENT,
                                 DiagnosticLog.ResultStatus.FAILED,
                                 errorMsg + " Retrying… (" + retriesLeft + " attempts left)");
-                        log.warn(errorMsg + " Url: " + url + " Retrying… (" + retriesLeft + " attempts left)");
+                        logEndpointFailure(log, errorMsg + " Url: " + url + " Retrying… (" + retriesLeft +
+                                " attempts left)");
                         sendWithRetries(eventProfileName, eventProfileUri, events, bodyJson, mdcSnapshot, correlationId,
                                 tenantDomain, tenantId, url, secret, retriesLeft - 1);
                     } else {
@@ -304,7 +312,11 @@ public class HTTPEventPublisherImpl implements EventPublisher {
                         printPublisherDiagnosticLog(eventProfileName, eventProfileUri, events, url,
                                 HTTPAdapterConstants.LogConstants.ActionIDs.PUBLISH_EVENT,
                                 DiagnosticLog.ResultStatus.FAILED, errorMsg);
-                        log.warn(errorMsg);
+                        if (isEndpointFailure) {
+                            logEndpointFailure(log, errorMsg);
+                        } else {
+                            log.warn(errorMsg);
+                        }
                         log.debug(errorMsg, throwable);
                     }
                 }
