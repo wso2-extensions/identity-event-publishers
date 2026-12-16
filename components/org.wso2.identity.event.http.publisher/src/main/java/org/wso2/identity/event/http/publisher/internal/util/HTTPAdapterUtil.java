@@ -21,6 +21,7 @@ package org.wso2.identity.event.http.publisher.internal.util;
 import org.apache.commons.lang.ArrayUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.wso2.carbon.identity.central.log.mgt.utils.LogConstants;
 import org.wso2.carbon.identity.central.log.mgt.utils.LoggerUtils;
 import org.wso2.carbon.identity.event.publisher.api.model.SecurityEventTokenPayload;
 import org.wso2.carbon.utils.DiagnosticLog;
@@ -112,6 +113,19 @@ public class HTTPAdapterUtil {
                     .resultStatus(status)
                     .logDetailLevel(DiagnosticLog.LogDetailLevel.APPLICATION);
             LoggerUtils.triggerDiagnosticLogEvent(diagnosticLogBuilder);
+        }
+    }
+
+    /**
+     * Log a webhook endpoint failure, unless server logs are skipped for it.
+     *
+     * @param log     Logger of the caller.
+     * @param message Log message.
+     */
+    public static void logEndpointFailure(Log log, String message) {
+
+        if (!LoggerUtils.isServerLogSkipped(LogConstants.TENANT_CONNECTION_WEBHOOK)) {
+            log.warn(message);
         }
     }
 }
